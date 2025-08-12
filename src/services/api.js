@@ -1,0 +1,184 @@
+// API 服務
+import { useAuthStore } from "@/stores/auth";
+
+const API_BASE_URL = "https://localhost:7181/api";
+
+// 獲取 Token
+function getToken() {
+  const auth = useAuthStore();
+  return auth.token;
+}
+
+// 檢查是否已登入
+function isAuthenticated() {
+  const auth = useAuthStore();
+  return auth.isLoggedIn;
+}
+
+// 登出
+function logout() {
+  const auth = useAuthStore();
+  auth.logout();
+}
+
+// 創建帶認證的請求標頭
+function getAuthHeaders() {
+  const auth = useAuthStore();
+  return auth.authHeaders;
+}
+
+// 通用 API 請求函數
+async function apiRequest(endpoint, options = {}) {
+  const url = `${API_BASE_URL}${endpoint}`;
+  const config = {
+    headers: getAuthHeaders(),
+    ...options,
+  };
+
+  try {
+    const response = await fetch(url, config);
+
+    // 如果回應是 401，表示 Token 過期或無效
+    if (response.status === 401) {
+      logout();
+      window.location.href = "/login";
+      return null;
+    }
+
+    return response;
+  } catch (error) {
+    console.error("API 請求失敗:", error);
+    throw error;
+  }
+}
+
+// 會員相關 API
+export const memberAPI = {
+  // 獲取會員資料（需要認證）
+  async getMemberInfo(memberId) {
+    const response = await apiRequest(`/Members/${memberId}`);
+    if (response && response.ok) {
+      return await response.json();
+    }
+    throw new Error("獲取會員資料失敗");
+  },
+
+  // 獲取會員資料（不需要認證，測試用）
+  async getMemberInfoPublic(memberId) {
+    const url = `${API_BASE_URL}/Members/public/${memberId}`;
+    console.log('調用 getMemberInfoPublic，URL:', url);
+
+    const config = {
+      headers: {
+        "Content-Type": "application/json",
+      },
+    };
+
+    try {
+      console.log('發送請求到:', url);
+      const response = await fetch(url, config);
+      console.log('回應狀態:', response.status);
+      console.log('回應 URL:', response.url);
+
+      if (response && response.ok) {
+        const data = await response.json();
+        console.log('成功獲取會員資料:', data);
+        return data;
+      }
+
+      console.error('API 回應錯誤:', response.status, response.statusText);
+      const errorText = await response.text();
+      console.error('錯誤內容:', errorText);
+
+      throw new Error("獲取會員資料失敗");
+    } catch (error) {
+      console.error("API 請求失敗:", error);
+      throw error;
+    }
+  },
+
+  // 更新會員資料
+  async updateMember(memberId, data) {
+    const response = await apiRequest(`/Members/${memberId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+    if (response && response.ok) {
+      return true;
+    }
+    throw new Error("更新會員資料失敗");
+  },
+};
+
+// 訂單相關 API
+export const orderAPI = {
+  // 獲取會員觀影紀錄（需要認證）
+  async getMemberOrderHistory(memberId) {
+    const response = await apiRequest(`/Order/member/${memberId}/history`);
+    if (response && response.ok) {
+      return await response.json();
+    }
+    throw new Error("獲取觀影紀錄失敗");
+  },
+
+  // 獲取會員觀影紀錄（不需要認證，測試用）
+  async getMemberOrderHistoryPublic(memberId) {
+    const url = `${API_BASE_URL}/Order/member/${memberId}/history/public`;
+    const config = {
+      headers: {
+        "Content-Type": "application/json",
+      },
+    };
+
+    try {
+      const response = await fetch(url, config);
+      if (response && response.ok) {
+        return await response.json();
+      }
+      throw new Error("獲取觀影紀錄失敗");
+    } catch (error) {
+      console.error("API 請求失敗:", error);
+      throw error;
+    }
+  },
+
+  // 獲取會員統計資料（需要認證）
+  async getMemberStatistics(memberId) {
+    const response = await apiRequest(`/Order/member/${memberId}/statistics`);
+    if (response && response.ok) {
+      return await response.json();
+    }
+    throw new Error("獲取統計資料失敗");
+  },
+
+  // 獲取會員統計資料（不需要認證，測試用）
+  async getMemberStatisticsPublic(memberId) {
+    const url = `${API_BASE_URL}/Order/member/${memberId}/statistics/public`;
+    const config = {
+      headers: {
+        "Content-Type": "application/json",
+      },
+    };
+
+    try {
+      const response = await fetch(url, config);
+      if (response && response.ok) {
+        return await response.json();
+      }
+      throw new Error("獲取統計資料失敗");
+    } catch (error) {
+      console.error("API 請求失敗:", error);
+      throw error;
+    }
+  },
+};
+
+// 認證相關
+export const auth = {
+  isAuthenticated,
+  getToken,
+  logout,
+  getAuthHeaders,
+};
+
+export default apiRequest;
